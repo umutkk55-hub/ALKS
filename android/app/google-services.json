@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1072762452085",
+    "project_id": "afetlojistikapp",
+    "storage_bucket": "afetlojistikapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1072762452085:android:1c5877a33d6a418a22e03c",
+        "android_client_info": {
+          "package_name": "com.example.afet_lojistik_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDbgb9WSAI8kFGgiqTBFWHe3kuvrk1LSTg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
