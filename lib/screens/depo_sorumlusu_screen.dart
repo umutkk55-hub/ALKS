@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'depo/depo_colors.dart';
+import 'depo/depo_widgets.dart';
+import 'depo/depo_secim_sayfasi.dart';
+import 'depo/stok_karsilama_sayfasi.dart';
 
 class DepoSorumlusuScreen extends StatefulWidget {
   const DepoSorumlusuScreen({super.key});
@@ -14,7 +18,10 @@ class _DepoSorumlusuScreenState extends State<DepoSorumlusuScreen> {
   String? _gorevIl;
   bool _ilYuklendi = false;
 
-  // Türkiye il koordinatları
+  String _stokArama = '';
+  String _stokDepoFiltresi = 'Tümü';
+  final TextEditingController _aramaController = TextEditingController();
+
   static const Map<String, Map<String, double>> ilKoordinatlari = {
     'ADANA': {'lat': 37.0000, 'lng': 35.3213},
     'ADIYAMAN': {'lat': 37.7648, 'lng': 38.2786},
@@ -70,16 +77,16 @@ class _DepoSorumlusuScreenState extends State<DepoSorumlusuScreen> {
     _gorevIliniYukle();
   }
 
+  @override
+  void dispose() {
+    _aramaController.dispose();
+    super.dispose();
+  }
+
   Future<void> _gorevIliniYukle() async {
-    final doc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(currentUid)
-        .get();
+    final doc = await FirebaseFirestore.instance.collection('users').doc(currentUid).get();
     if (doc.exists && doc.data()!.containsKey('gorevIl')) {
-      setState(() {
-        _gorevIl = doc['gorevIl'];
-        _ilYuklendi = true;
-      });
+      setState(() { _gorevIl = doc['gorevIl']; _ilYuklendi = true; });
     } else {
       setState(() => _ilYuklendi = true);
       if (mounted) _ilSecimDialogGoster();
@@ -92,52 +99,88 @@ class _DepoSorumlusuScreenState extends State<DepoSorumlusuScreen> {
       context: context,
       barrierDismissible: _gorevIl != null,
       builder: (context) => StatefulBuilder(
-        builder: (context, setStateDialog) => AlertDialog(
-          title: const Text("Görev İlinizi Seçin"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text("Size en yakın depoları önerebilmemiz için görev ilinizi seçin."),
+        builder: (context, setStateDialog) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          backgroundColor: AppColors.bgCard,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: AppColors.steelAccent.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                  child: const Icon(Icons.location_city_outlined, color: AppColors.steelAccent, size: 18),
+                ),
+                const SizedBox(width: 10),
+                const Text("Görev İlini Seç",
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+              ]),
+              const SizedBox(height: 10),
+              const Text("En yakın depoları önerebilmemiz için görev ilinizi seçin.",
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 value: seciliIl,
-                decoration: const InputDecoration(
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                decoration: InputDecoration(
                   labelText: 'İl Seçin',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.location_city),
+                  labelStyle: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  prefixIcon: const Icon(Icons.location_on_outlined, color: AppColors.textMuted, size: 18),
+                  filled: true, fillColor: AppColors.bgPrimary,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.steelAccent, width: 1.5)),
                 ),
+                dropdownColor: AppColors.bgCard,
                 isExpanded: true,
                 items: ilKoordinatlari.keys
-                    .map((il) => DropdownMenuItem(value: il, child: Text(il)))
+                    .map((il) => DropdownMenuItem(value: il, child: Text(il, style: const TextStyle(fontSize: 13))))
                     .toList(),
                 onChanged: (v) => setStateDialog(() => seciliIl = v),
               ),
-            ],
-          ),
-          actions: [
-            if (_gorevIl != null)
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("İptal"),
-              ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue.shade700,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: seciliIl == null
-                  ? null
-                  : () async {
-                      await FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(currentUid)
-                          .update({'gorevIl': seciliIl});
-                      setState(() => _gorevIl = seciliIl);
+              const SizedBox(height: 16),
+              Row(children: [
+                if (_gorevIl != null) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        side: const BorderSide(color: AppColors.border),
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text("İptal", style: TextStyle(color: AppColors.textSecondary)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: seciliIl == null ? AppColors.textMuted : AppColors.navyMid,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      elevation: 0,
+                    ),
+                    onPressed: seciliIl == null ? null : () async {
+                      await FirebaseFirestore.instance.collection('users').doc(currentUid).update({'gorevIl': seciliIl});
+                      setState(() {
+                        _gorevIl = seciliIl;
+                        _stokDepoFiltresi = 'Tümü';
+                        _stokArama = '';
+                        _aramaController.clear();
+                      });
                       if (mounted) Navigator.pop(context);
                     },
-              child: const Text("Kaydet"),
-            ),
-          ],
+                    child: const Text("Kaydet", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
         ),
       ),
     );
@@ -153,344 +196,349 @@ class _DepoSorumlusuScreenState extends State<DepoSorumlusuScreen> {
       if (ilParts.length < 2) return;
       final il = ilParts[0].trim();
       final ilce = ilParts[1].trim();
-
-      final query = await FirebaseFirestore.instance
-          .collection('warehouses')
-          .where('il', isEqualTo: il)
-          .where('ilce', isEqualTo: ilce)
-          .where('depoAdi', isEqualTo: depoAdi)
-          .limit(1)
-          .get();
-
+      final query = await FirebaseFirestore.instance.collection('warehouses')
+          .where('il', isEqualTo: il).where('ilce', isEqualTo: ilce).where('depoAdi', isEqualTo: depoAdi).limit(1).get();
       if (query.docs.isNotEmpty) {
         final depoDoc = query.docs.first;
         final kapasite = (depoDoc['kapasite'] as num).toDouble();
-        final mevcutDoluluk = depoDoc.data().containsKey('doluluk')
-            ? (depoDoc['doluluk'] as num).toDouble()
-            : 0.0;
+        final mevcutDoluluk = depoDoc.data().containsKey('doluluk') ? (depoDoc['doluluk'] as num).toDouble() : 0.0;
         final yeniDoluluk = (mevcutDoluluk + hacim).clamp(0.0, kapasite);
-
-        await FirebaseFirestore.instance
-            .collection('warehouses')
-            .doc(depoDoc.id)
-            .update({'doluluk': yeniDoluluk});
+        await FirebaseFirestore.instance.collection('warehouses').doc(depoDoc.id).update({'doluluk': yeniDoluluk});
       }
-    } catch (e) {
-      debugPrint("Doluluk güncelleme hatası: $e");
-    }
+    } catch (e) { debugPrint("Doluluk güncelleme hatası: $e"); }
   }
 
   Future<void> _urunuDepoyaYonlendir(
-    String aracId,
-    Map<String, dynamic> urun,
-    List<dynamic> tumUrunler,
-    String secilenDepoTamAd,
+    String aracId, Map<String, dynamic> urun, List<dynamic> tumUrunler, String secilenDepoTamAd,
   ) async {
     try {
       String urunAdi = urun['urunAdi'].toString().trim().toUpperCase();
-      final double urunHacim = urun.containsKey('hacim')
-          ? (urun['hacim'] as num).toDouble()
-          : 0.0;
-
-      // Depo ID'sini bul
+      final double urunHacim = urun.containsKey('hacim') ? (urun['hacim'] as num).toDouble() : 0.0;
       final parts = secilenDepoTamAd.split(' / ');
       final ilIlce = parts.isNotEmpty ? parts[0].trim() : '';
       final depoAdi = parts.length > 1 ? parts[1].trim() : '';
       final ilParts = ilIlce.split(' - ');
       final il = ilParts.isNotEmpty ? ilParts[0].trim() : '';
       final ilce = ilParts.length > 1 ? ilParts[1].trim() : '';
-
       String warehouseId = 'bilinmiyor';
-      final warehouseQuery = await FirebaseFirestore.instance
-          .collection('warehouses')
-          .where('il', isEqualTo: il)
-          .where('ilce', isEqualTo: ilce)
-          .where('depoAdi', isEqualTo: depoAdi)
-          .limit(1)
-          .get();
-      if (warehouseQuery.docs.isNotEmpty) {
-        warehouseId = warehouseQuery.docs.first.id;
-      }
-
-      // Stoku warehouses altına yaz
-      final stokDocId = urunAdi.replaceAll(' ', '_');
-      await FirebaseFirestore.instance
-          .collection('warehouses')
-          .doc(warehouseId)
-          .collection('stoklar')
-          .doc(stokDocId)
-          .set({
-        'urunAdi': urun['urunAdi'],
-        'kategori': urun['kategori'],
-        'bozulabilir': urun['bozulabilir'],
+      final warehouseQuery = await FirebaseFirestore.instance.collection('warehouses')
+          .where('il', isEqualTo: il).where('ilce', isEqualTo: ilce).where('depoAdi', isEqualTo: depoAdi).limit(1).get();
+      if (warehouseQuery.docs.isNotEmpty) { warehouseId = warehouseQuery.docs.first.id; }
+      final stokDocId = urunAdi.replaceAll(' ', '_').replaceAll(RegExp(r'[^\w\u00C0-\u017F]'), '');
+      await FirebaseFirestore.instance.collection('warehouses').doc(warehouseId).collection('stoklar').doc(stokDocId).set({
+        'urunAdi': urun['urunAdi'], 'kategori': urun['kategori'], 'bozulabilir': urun['bozulabilir'],
         'ambalaj': urun.containsKey('ambalaj') ? urun['ambalaj'] : 'Belirtilmemiş',
-        'hacim': urunHacim,
-        'bulunduguDepo': secilenDepoTamAd,
-        'warehouseId': warehouseId,
+        'hacim': urunHacim, 'bulunduguDepo': secilenDepoTamAd, 'warehouseId': warehouseId,
         'miktar': FieldValue.increment(urun['miktar']),
       }, SetOptions(merge: true));
-
       await _doluluguGuncelle(secilenDepoTamAd, urunHacim);
-
       List<dynamic> guncelUrunler = List.from(tumUrunler);
-      guncelUrunler.removeWhere(
-        (u) =>
-            u['urunAdi'] == urun['urunAdi'] && u['miktar'] == urun['miktar'],
-      );
-
+      guncelUrunler.removeWhere((u) => u['urunAdi'] == urun['urunAdi'] && u['miktar'] == urun['miktar']);
       if (guncelUrunler.isEmpty) {
-        await FirebaseFirestore.instance
-            .collection('vehicles_shipments')
-            .doc(aracId)
-            .update({
-          'durum': 'Teslim Alındı',
-          'urunler': [],
-          'teslimAlanDepoId': currentUid,
-          'teslimTarihi': FieldValue.serverTimestamp(),
+        await FirebaseFirestore.instance.collection('vehicles_shipments').doc(aracId).update({
+          'durum': 'Teslim Alındı', 'urunler': [], 'teslimAlanDepoId': currentUid, 'teslimTarihi': FieldValue.serverTimestamp(),
         });
       } else {
-        await FirebaseFirestore.instance
-            .collection('vehicles_shipments')
-            .doc(aracId)
-            .update({'urunler': guncelUrunler});
+        await FirebaseFirestore.instance.collection('vehicles_shipments').doc(aracId).update({'urunler': guncelUrunler});
       }
-
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              "${urun['urunAdi']} → $secilenDepoTamAd deposuna aktarıldı.",
-            ),
-            backgroundColor: Colors.green,
-          ),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Row(children: [
+            const Icon(Icons.check_circle_outline, color: Colors.white, size: 16),
+            const SizedBox(width: 8),
+            Expanded(child: Text("${urun['urunAdi']} → $secilenDepoTamAd deposuna aktarıldı.")),
+          ]),
+          backgroundColor: AppColors.safeGreen,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ));
       }
-    } catch (e) {
-      debugPrint("Yönlendirme hatası: $e");
-    }
+    } catch (e) { debugPrint("Yönlendirme hatası: $e"); }
   }
 
-  Future<void> _depoSecimEkraniAc(
-    String aracId,
-    Map<String, dynamic> urun,
-    List<dynamic> tumUrunler,
-  ) async {
+  Future<void> _depoSecimEkraniAc(String aracId, Map<String, dynamic> urun, List<dynamic> tumUrunler) async {
     final secilenDepo = await Navigator.push<String>(
       context,
-      MaterialPageRoute(
-        builder: (context) => DepoSecimSayfasi(
-          urun: urun,
-          gorevIl: _gorevIl,
-          ilKoordinatlari: _DepoSorumlusuScreenState.ilKoordinatlari,
-        ),
-      ),
+      MaterialPageRoute(builder: (context) => DepoSecimSayfasi(
+        urun: urun, gorevIl: _gorevIl, ilKoordinatlari: _DepoSorumlusuScreenState.ilKoordinatlari,
+      )),
     );
+    if (secilenDepo != null) { await _urunuDepoyaYonlendir(aracId, urun, tumUrunler, secilenDepo); }
+  }
 
-    if (secilenDepo != null) {
-      await _urunuDepoyaYonlendir(aracId, urun, tumUrunler, secilenDepo);
-    }
+  Future<List<String>> _gorevIlDepoIdleriniGetir() async {
+    if (_gorevIl == null) return [];
+    final query = await FirebaseFirestore.instance.collection('warehouses').where('il', isEqualTo: _gorevIl).get();
+    return query.docs.map((doc) => doc.id).toList();
+  }
+
+  Future<void> _stokKarsilamaAc(String talepId, Map<String, dynamic> talepData) async {
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (context) => StokKarsilamaSayfasi(talepId: talepId, talepData: talepData, currentUid: currentUid),
+    ));
+  }
+
+  Future<void> _talepTamamla(String talepId, Map<String, dynamic> talepData) async {
+    try {
+      await FirebaseFirestore.instance.collection('ihtiyac_talepleri').doc(talepId).update({
+        'durum': 'Tamamlandı',
+        'tamamlanmaTarihi': FieldValue.serverTimestamp(),
+        'tamamlayanDepoSorumlusuId': currentUid,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Row(children: [
+            Icon(Icons.check_circle_outline, color: Colors.white, size: 16),
+            SizedBox(width: 8),
+            Text("Talep başarıyla tamamlandı."),
+          ]),
+          backgroundColor: AppColors.safeGreen,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ));
+      }
+    } catch (e) { debugPrint("Talep tamamlama hatası: $e"); }
   }
 
   @override
   Widget build(BuildContext context) {
     if (!_ilYuklendi) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        backgroundColor: AppColors.bgPrimary,
+        body: Center(child: CircularProgressIndicator(color: AppColors.steelAccent)),
+      );
     }
-
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
+        backgroundColor: AppColors.bgPrimary,
         appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text("Depo Yönetimi", style: TextStyle(fontSize: 16)),
-              if (_gorevIl != null)
-                Text(
-                  "Görev ili: $_gorevIl",
-                  style: const TextStyle(fontSize: 11, color: Colors.white70),
-                ),
-            ],
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppColors.navyDeep, AppColors.navyMid, Color(0xFF1F4E79)],
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+              ),
+            ),
           ),
-          bottom: const TabBar(
-            tabs: [
-              Tab(icon: Icon(Icons.local_shipping), text: "Gelen Araçlar"),
-              Tab(icon: Icon(Icons.inventory), text: "Güncel Stoklar"),
-            ],
+          title: Row(children: [
+            Container(
+              width: 8, height: 8,
+              decoration: BoxDecoration(
+                color: AppColors.safeGreen, shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: AppColors.safeGreen.withOpacity(0.6), blurRadius: 6, spreadRadius: 2)],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text("DEPO YÖNETİMİ", style: AppText.appTitle),
+              Text(
+                _gorevIl != null ? "GÖREV İLİ: $_gorevIl" : "DEPO SORUMLUSU PANELİ",
+                style: AppText.appSubtitle,
+              ),
+            ]),
+          ]),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          toolbarHeight: 56,
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(52),
+            child: Container(
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x22FFFFFF), width: 1))),
+              child: TabBar(
+                labelColor: Colors.white,
+                unselectedLabelColor: const Color(0xFF6A8FAD),
+                indicatorColor: AppColors.steelAccent,
+                indicatorWeight: 2.5,
+                indicatorSize: TabBarIndicatorSize.label,
+                labelStyle: AppText.tabLabel,
+                unselectedLabelStyle: AppText.tabLabel,
+                tabs: const [
+                  Tab(icon: Icon(Icons.local_shipping_outlined, size: 18), text: "Gelen Araçlar"),
+                  Tab(icon: Icon(Icons.inventory_2_outlined, size: 18), text: "Güncel Stoklar"),
+                  Tab(icon: Icon(Icons.pending_actions_outlined, size: 18), text: "Bekleyen Talepler"),
+                ],
+              ),
+            ),
           ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.location_city),
-              tooltip: "Görev ilini değiştir",
-              onPressed: _ilSecimDialogGoster,
+            Center(
+              child: Container(
+                width: 34, height: 34,
+                decoration: BoxDecoration(border: Border.all(color: const Color(0x33FFFFFF)), borderRadius: BorderRadius.circular(8)),
+                child: IconButton(
+                  icon: const Icon(Icons.location_city_outlined, color: Colors.white, size: 17),
+                  tooltip: "Görev ilini değiştir",
+                  onPressed: _ilSecimDialogGoster,
+                  padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                ),
+              ),
             ),
-            IconButton(
-              icon: const Icon(Icons.logout),
-              onPressed: () async => await FirebaseAuth.instance.signOut(),
-            )
+            const SizedBox(width: 6),
+            Center(
+              child: Container(
+                width: 34, height: 34,
+                margin: const EdgeInsets.only(right: 10),
+                decoration: BoxDecoration(border: Border.all(color: const Color(0x33FFFFFF)), borderRadius: BorderRadius.circular(8)),
+                child: IconButton(
+                  icon: const Icon(Icons.logout_outlined, color: Colors.white, size: 17),
+                  onPressed: () async => await FirebaseAuth.instance.signOut(),
+                  padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                ),
+              ),
+            ),
           ],
         ),
-        body: TabBarView(
-          children: [
-            _buildGelenAraclar(),
-            _buildGuncelStoklar(),
-          ],
-        ),
+        body: TabBarView(children: [
+          _buildGelenAraclar(),
+          _buildGuncelStoklar(),
+          _buildBekleyenTalepler(),
+        ]),
       ),
     );
   }
 
   Widget _buildGelenAraclar() {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('vehicles_shipments')
-          .where('durum', isEqualTo: 'Yolda')
-          .snapshots(),
+      stream: FirebaseFirestore.instance.collection('vehicles_shipments').where('durum', isEqualTo: 'Yolda').snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: CircularProgressIndicator(color: AppColors.steelAccent));
         }
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.local_shipping_outlined,
-                    size: 64, color: Colors.grey.shade300),
-                const SizedBox(height: 12),
-                Text(
-                  "Şu an yolda olan araç yok.",
-                  style: TextStyle(color: Colors.grey.shade500),
-                ),
-              ],
+          return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: AppColors.bgCard, shape: BoxShape.circle, border: Border.all(color: AppColors.border)),
+              child: const Icon(Icons.local_shipping_outlined, size: 40, color: AppColors.textMuted),
             ),
-          );
+            const SizedBox(height: 16),
+            const Text("Şu an yolda araç yok.", style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+            const SizedBox(height: 6),
+            const Text("Gelen araçlar burada görünecek.", style: AppText.dataSmall),
+          ]));
         }
-
         return ListView.builder(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
           itemCount: snapshot.data!.docs.length,
           itemBuilder: (context, index) {
-            var arac = snapshot.data!.docs[index];
+            final arac = snapshot.data!.docs[index];
             final aracData = arac.data() as Map<String, dynamic>;
-            List<dynamic> urunler = arac['urunler'];
-            final toplamHacim = aracData.containsKey('toplamHacim')
-                ? (aracData['toplamHacim'] as num).toDouble()
-                : 0.0;
-
-            return Card(
-              elevation: 3,
-              margin: const EdgeInsets.only(bottom: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              child: ExpansionTile(
-                initiallyExpanded: true,
-                leading: CircleAvatar(
-                  backgroundColor: Colors.blue.shade100,
-                  child: Icon(Icons.airport_shuttle, color: Colors.blue.shade700, size: 22),
-                ),
-                title: Row(
-                  children: [
-                    Text(aracData['plaka'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                    const SizedBox(width: 8),
-                    if (aracData.containsKey('aracTipi'))
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade700,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(aracData['aracTipi'],
-                            style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w500)),
-                      ),
-                  ],
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 4),
-                    // Çıkış konumu
-                    if (aracData.containsKey('cikisIl') && aracData['cikisIl'] != null)
-                      Row(
-                        children: [
-                          Icon(Icons.pin_drop, size: 13, color: Colors.green.shade600),
+            final List<dynamic> urunler = arac['urunler'];
+            final toplamHacim = aracData.containsKey('toplamHacim') ? (aracData['toplamHacim'] as num).toDouble() : 0.0;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: AppColors.bgCard, borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    initiallyExpanded: true,
+                    tilePadding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                    childrenPadding: EdgeInsets.zero,
+                    leading: Container(
+                      width: 42, height: 42,
+                      decoration: BoxDecoration(color: AppColors.steelAccent.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                      child: const Icon(Icons.airport_shuttle_outlined, color: AppColors.steelAccent, size: 20),
+                    ),
+                    title: Row(children: [
+                      Text(aracData['plaka'] ?? '', style: AppText.cardTitle.copyWith(fontSize: 15)),
+                      const SizedBox(width: 8),
+                      if (aracData.containsKey('aracTipi'))
+                        AppBadge(label: aracData['aracTipi'], color: AppColors.steelAccent),
+                    ]),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 8),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (aracData.containsKey('cikisIl') && aracData['cikisIl'] != null)
+                          Row(children: [
+                            const Icon(Icons.pin_drop_outlined, size: 12, color: AppColors.safeGreen),
+                            const SizedBox(width: 4),
+                            Text(
+                              "${aracData['cikisIl']}${aracData.containsKey('cikisIlce') && aracData['cikisIlce'].toString().isNotEmpty ? ' / ${aracData['cikisIlce']}' : ''}",
+                              style: const TextStyle(fontSize: 12, color: AppColors.safeGreen, fontWeight: FontWeight.w600),
+                            ),
+                          ]),
+                        const SizedBox(height: 2),
+                        Row(children: [
+                          const Icon(Icons.person_outline, size: 12, color: AppColors.textMuted),
                           const SizedBox(width: 4),
-                          Text(
-                            "${aracData['cikisIl']}${aracData.containsKey('cikisIlce') && aracData['cikisIlce'].toString().isNotEmpty ? ' / ${aracData['cikisIlce']}' : ''}",
-                            style: TextStyle(fontSize: 12, color: Colors.green.shade700, fontWeight: FontWeight.w500),
+                          Text(aracData.containsKey('soforAdi') ? aracData['soforAdi'] : aracData['soforBilgi'] ?? '', style: AppText.cardSubtitle),
+                        ]),
+                        if (aracData.containsKey('soforTelefon') && aracData['soforTelefon'].toString().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Row(children: [
+                            const Icon(Icons.phone_outlined, size: 12, color: AppColors.textMuted),
+                            const SizedBox(width: 4),
+                            Text(aracData['soforTelefon'], style: AppText.cardSubtitle),
+                          ]),
+                        ],
+                        if (toplamHacim > 0) ...[
+                          const SizedBox(height: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: AppColors.steelAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.inventory_2_outlined, size: 12, color: AppColors.steelAccent),
+                              const SizedBox(width: 5),
+                              Text(
+                                "${urunler.length} ürün · ${toplamHacim.toStringAsFixed(1)} birim toplam yük",
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.steelAccent),
+                              ),
+                            ]),
                           ),
                         ],
-                      ),
-                    // Şoför bilgisi
-                    Row(
-                      children: [
-                        Icon(Icons.person_outline, size: 13, color: Colors.grey.shade500),
-                        const SizedBox(width: 4),
-                        Text(
-                          aracData.containsKey('soforAdi') ? aracData['soforAdi'] : aracData['soforBilgi'] ?? '',
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-                        ),
-                      ],
+                      ]),
                     ),
-                    // Şoför telefon
-                    if (aracData.containsKey('soforTelefon') && aracData['soforTelefon'].toString().isNotEmpty)
-                      Row(
-                        children: [
-                          Icon(Icons.phone_outlined, size: 13, color: Colors.grey.shade500),
-                          const SizedBox(width: 4),
-                          Text(aracData['soforTelefon'],
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
-                        ],
-                      ),
-                    // Toplam yük
-                    if (toplamHacim > 0)
-                      Row(
-                        children: [
-                          Icon(Icons.inventory_2_outlined, size: 13, color: Colors.blue.shade500),
-                          const SizedBox(width: 4),
-                          Text(
-                            "${urunler.length} ürün · ${toplamHacim.toStringAsFixed(1)} birim toplam yük",
-                            style: TextStyle(fontSize: 12, color: Colors.blue.shade700, fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-                children: [
-                  Container(
-                    color: Colors.grey.shade50,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: urunler
-                          .map((u) => ListTile(
-                                leading: Icon(
-                                  u['bozulabilir'] ? Icons.ac_unit : Icons.inventory_2,
-                                  color: u['bozulabilir'] ? Colors.cyan : Colors.brown,
-                                ),
-                                title: Text(u['urunAdi'],
-                                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                                subtitle: Text(
-                                  "${u['kategori']} · ${u['miktar']} adet"
-                                  "${u.containsKey('ambalaj') ? ' · ${u['ambalaj']}' : ''}"
-                                  "${u.containsKey('hacim') ? '\n${(u['hacim'] as num).toStringAsFixed(1)} birim' : ''}",
-                                ),
-                                isThreeLine: u.containsKey('hacim'),
-                                trailing: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.green.shade600,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  onPressed: () => _depoSecimEkraniAc(
-                                    arac.id,
-                                    u as Map<String, dynamic>,
-                                    urunler,
-                                  ),
-                                  child: const Text("Yönlendir"),
-                                ),
-                              ))
-                          .toList(),
-                    ),
+                    children: [
+                      const Divider(height: 1, color: Color(0xFFEEF2F7)),
+                      ...urunler.map((u) {
+                        final urunMap = u as Map<String, dynamic>;
+                        final bozulabilir = urunMap['bozulabilir'] as bool? ?? false;
+                        final hacim = urunMap.containsKey('hacim') ? (urunMap['hacim'] as num).toDouble() : 0.0;
+                        final urunRenk = bozulabilir ? AppColors.coldChain : AppColors.general;
+                        return Container(
+                          color: AppColors.bgPrimary,
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                          child: Row(children: [
+                            Container(
+                              width: 38, height: 38,
+                              decoration: BoxDecoration(color: urunRenk.withOpacity(0.1), borderRadius: BorderRadius.circular(9)),
+                              child: Icon(bozulabilir ? Icons.ac_unit_rounded : Icons.inventory_2_outlined, size: 18, color: urunRenk),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(urunMap['urunAdi'], style: AppText.cardTitle.copyWith(fontSize: 13)),
+                              Text(
+                                "${urunMap['kategori']} · ${urunMap['miktar']} adet${urunMap.containsKey('ambalaj') ? ' · ${urunMap['ambalaj']}' : ''}",
+                                style: AppText.cardSubtitle,
+                              ),
+                              if (hacim > 0)
+                                Text("${hacim.toStringAsFixed(1)} birim",
+                                    style: const TextStyle(fontSize: 11, color: AppColors.steelAccent)),
+                            ])),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.safeGreen, foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), elevation: 0,
+                              ),
+                              icon: const Icon(Icons.arrow_forward_rounded, size: 14),
+                              label: const Text("Yönlendir", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                              onPressed: () => _depoSecimEkraniAc(arac.id, urunMap, urunler),
+                            ),
+                          ]),
+                        );
+                      }).toList(),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
           },
@@ -501,524 +549,337 @@ class _DepoSorumlusuScreenState extends State<DepoSorumlusuScreen> {
 
   Widget _buildGuncelStoklar() {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collectionGroup('stoklar')
-          .snapshots(),
+      stream: FirebaseFirestore.instance.collectionGroup('stoklar').snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: CircularProgressIndicator(color: AppColors.steelAccent));
         }
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.inventory_2_outlined,
-                    size: 64, color: Colors.grey.shade300),
-                const SizedBox(height: 12),
-                Text(
-                  "Henüz stok kaydı yok.",
-                  style: TextStyle(color: Colors.grey.shade500),
-                ),
-              ],
+        final ilPrefix = (_gorevIl ?? '').toUpperCase();
+        final ilFiltreli = (snapshot.hasData ? snapshot.data!.docs : <QueryDocumentSnapshot>[]).where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          final bulunduguDepo = (data['bulunduguDepo'] as String? ?? '').toUpperCase();
+          return ilPrefix.isEmpty || bulunduguDepo.contains(ilPrefix);
+        }).toList();
+
+        if (ilFiltreli.isEmpty) {
+          return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: AppColors.bgCard, shape: BoxShape.circle, border: Border.all(color: AppColors.border)),
+              child: const Icon(Icons.inventory_2_outlined, size: 40, color: AppColors.textMuted),
             ),
-          );
+            const SizedBox(height: 16),
+            const Text("Bu ilde henüz stok kaydı yok.", style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+            const SizedBox(height: 6),
+            if (_gorevIl != null) Text("Görev ili: $_gorevIl", style: AppText.dataSmall),
+          ]));
         }
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(10),
-          itemCount: snapshot.data!.docs.length,
-          itemBuilder: (context, index) {
-            var urun = snapshot.data!.docs[index];
-            final urunData = urun.data() as Map<String, dynamic>;
-            final bozulabilir = urunData['bozulabilir'] as bool? ?? false;
-            final hacim = urunData.containsKey('hacim')
-                ? (urunData['hacim'] as num).toDouble()
-                : 0.0;
+        final Map<String, Map<String, dynamic>> birlestirilmis = {};
+        for (final doc in ilFiltreli) {
+          final data = doc.data() as Map<String, dynamic>;
+          final bulunduguDepoNorm = (data['bulunduguDepo'] as String? ?? '').trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+          final urunAdiNorm = (data['urunAdi'] as String? ?? '').trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+          final key = '$bulunduguDepoNorm|||$urunAdiNorm';
+          if (birlestirilmis.containsKey(key)) {
+            final mevcutMiktar = (birlestirilmis[key]!['miktar'] as num).toInt();
+            final yeniMiktar = (data['miktar'] as num).toInt();
+            birlestirilmis[key]!['miktar'] = mevcutMiktar + yeniMiktar;
+          } else {
+            birlestirilmis[key] = Map<String, dynamic>.from(data);
+          }
+        }
 
-            return Card(
-              elevation: 2,
-              margin: const EdgeInsets.only(bottom: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+        final tumUrunler = birlestirilmis.values.toList();
+        final filtrelenmis = tumUrunler.where((u) {
+          final ad = (u['urunAdi'] as String? ?? '').toLowerCase();
+          final depo = (u['bulunduguDepo'] as String? ?? '').toLowerCase();
+          final aramaEslesiyor = _stokArama.isEmpty || ad.contains(_stokArama.toLowerCase()) || depo.contains(_stokArama.toLowerCase());
+          final depoEslesiyor = _stokDepoFiltresi == 'Tümü' || (u['bulunduguDepo'] as String? ?? '').contains(_stokDepoFiltresi);
+          return aramaEslesiyor && depoEslesiyor;
+        }).toList();
+
+        final Set<String> benzersizDepolar = {};
+        for (final u in tumUrunler) {
+          final depo = u['bulunduguDepo'] as String? ?? '';
+          if (depo.isNotEmpty) {
+            final parts = depo.split(' / ');
+            if (parts.length > 1) benzersizDepolar.add(parts.last.trim());
+          }
+        }
+
+        final toplamAdet = filtrelenmis.fold<int>(0, (sum, u) => sum + (u['miktar'] as num).toInt());
+
+        return Column(children: [
+          Container(
+            color: AppColors.bgCard,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                AppBadge(label: '${filtrelenmis.length} ürün çeşidi', color: AppColors.steelAccent, icon: Icons.inventory_2_outlined),
+                const SizedBox(width: 8),
+                AppBadge(label: '${benzersizDepolar.length} depo', color: AppColors.safeGreen, icon: Icons.warehouse_outlined),
+                const Spacer(),
+                Text('Toplam: $toplamAdet adet', style: AppText.dataSmall),
+              ]),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _aramaController,
+                onChanged: (v) => setState(() => _stokArama = v),
+                style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'Ürün veya depo ara...',
+                  hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                  prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.textMuted),
+                  suffixIcon: _stokArama.isNotEmpty ? IconButton(
+                    icon: const Icon(Icons.clear, size: 16, color: AppColors.textMuted),
+                    onPressed: () { _aramaController.clear(); setState(() => _stokArama = ''); },
+                  ) : null,
+                  filled: true, fillColor: AppColors.bgPrimary,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.border)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.border)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.steelAccent, width: 1.5)),
+                ),
               ),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: bozulabilir
-                      ? Colors.cyan.shade100
-                      : Colors.blue.shade100,
-                  child: Icon(
-                    bozulabilir ? Icons.ac_unit : Icons.category,
-                    color: bozulabilir
-                        ? Colors.cyan.shade900
-                        : Colors.blue.shade900,
-                  ),
+              const SizedBox(height: 8),
+              if (benzersizDepolar.isNotEmpty)
+                SizedBox(
+                  height: 30,
+                  child: ListView(scrollDirection: Axis.horizontal, children: [
+                    _buildDepoChip('Tümü'),
+                    ...benzersizDepolar.map((d) => _buildDepoChip(d)),
+                  ]),
                 ),
-                title: Text(
-                  urun['urunAdi'],
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("Konum: ${urun['bulunduguDepo']}"),
-                    if (hacim > 0)
-                      Text(
-                        "Hacim: ${hacim.toStringAsFixed(1)} birim",
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.blue.shade700,
+              const SizedBox(height: 10),
+            ]),
+          ),
+          const Divider(height: 1, color: AppColors.border),
+          Expanded(
+            child: filtrelenmis.isEmpty
+                ? Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Icon(Icons.search_off, size: 36, color: AppColors.textMuted),
+                    const SizedBox(height: 10),
+                    Text(
+                      _stokArama.isNotEmpty ? '"$_stokArama" için sonuç bulunamadı.' : 'Seçili depoda ürün bulunamadı.',
+                      style: const TextStyle(color: AppColors.textSecondary),
+                      textAlign: TextAlign.center,
+                    ),
+                  ]))
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+                    itemCount: filtrelenmis.length,
+                    itemBuilder: (context, index) {
+                      final urunData = filtrelenmis[index];
+                      final bozulabilir = urunData['bozulabilir'] as bool? ?? false;
+                      final hacim = urunData.containsKey('hacim') ? (urunData['hacim'] as num).toDouble() : 0.0;
+                      final renk = bozulabilir ? AppColors.coldChain : AppColors.general;
+                      final miktar = (urunData['miktar'] as num).toInt();
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.bgCard, borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
                         ),
-                      ),
-                  ],
-                ),
-                isThreeLine: hacim > 0,
-                trailing: Text(
-                  "${urun['miktar']} Adet",
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: Colors.green,
-                    fontWeight: FontWeight.bold,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: IntrinsicHeight(
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              Container(width: 4, color: renk),
+                              Expanded(child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Row(children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(color: renk.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                                    child: Icon(bozulabilir ? Icons.ac_unit_rounded : Icons.category_outlined, size: 18, color: renk),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text(urunData['urunAdi'], style: AppText.cardTitle),
+                                    const SizedBox(height: 2),
+                                    Row(children: [
+                                      const Icon(Icons.warehouse_outlined, size: 11, color: AppColors.textMuted),
+                                      const SizedBox(width: 3),
+                                      Expanded(child: Text(urunData['bulunduguDepo'], style: AppText.cardSubtitle, overflow: TextOverflow.ellipsis)),
+                                    ]),
+                                    if (hacim > 0)
+                                      Text("Hacim: ${hacim.toStringAsFixed(1)} birim", style: const TextStyle(fontSize: 11, color: AppColors.steelAccent)),
+                                    if (urunData.containsKey('kategori') && urunData['kategori'] != null)
+                                      Text(urunData['kategori'], style: AppText.dataSmall),
+                                  ])),
+                                  const SizedBox(width: 8),
+                                  Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                    Text('$miktar', style: TextStyle(fontSize: miktar >= 1000 ? 18 : 22, fontWeight: FontWeight.w800, color: AppColors.safeGreen)),
+                                    const Text("adet", style: AppText.dataSmall),
+                                  ]),
+                                ]),
+                              )),
+                            ]),
+                          ),
+                        ),
+                      );
+                    },
                   ),
+          ),
+        ]);
+      },
+    );
+  }
+
+  Widget _buildDepoChip(String label) {
+    final isSelected = _stokDepoFiltresi == label;
+    return GestureDetector(
+      onTap: () => setState(() => _stokDepoFiltresi = label),
+      child: Container(
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.navyMid : AppColors.bgPrimary,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isSelected ? AppColors.navyMid : AppColors.border),
+        ),
+        child: Text(label,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600,
+                color: isSelected ? Colors.white : AppColors.textSecondary)),
+      ),
+    );
+  }
+
+  Widget _buildBekleyenTalepler() {
+    if (_gorevIl == null) {
+      return const Center(
+        child: Text("Bekleyen talepleri görmek için\ngörev ili seçmeniz gerekiyor.",
+            textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+      );
+    }
+    return FutureBuilder<List<String>>(
+      future: _gorevIlDepoIdleriniGetir(),
+      builder: (context, depoSnapshot) {
+        if (depoSnapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(color: AppColors.steelAccent));
+        }
+        final depoIdleri = depoSnapshot.data ?? [];
+        if (depoIdleri.isEmpty) {
+          return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: AppColors.bgCard, shape: BoxShape.circle, border: Border.all(color: AppColors.border)),
+              child: const Icon(Icons.warehouse_outlined, size: 40, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+            const Text("Bu ilde kayıtlı depo bulunamadı.", style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+            const SizedBox(height: 6),
+            Text("Görev ili: $_gorevIl", style: AppText.dataSmall),
+          ]));
+        }
+        return StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('ihtiyac_talepleri')
+              .where('durum', isEqualTo: 'Karşılanıyor').where('atananDepoId', whereIn: depoIdleri).snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator(color: AppColors.steelAccent));
+            }
+            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+              return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: AppColors.bgCard, shape: BoxShape.circle, border: Border.all(color: AppColors.border)),
+                  child: const Icon(Icons.pending_actions_outlined, size: 40, color: AppColors.textMuted),
                 ),
-              ),
+                const SizedBox(height: 16),
+                const Text("Bekleyen talep yok.", style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                const SizedBox(height: 6),
+                const Text("Yönetici atama yaptığında talepler burada görünür.", style: AppText.dataSmall, textAlign: TextAlign.center),
+              ]));
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              itemCount: snapshot.data!.docs.length,
+              itemBuilder: (context, index) {
+                final talep = snapshot.data!.docs[index];
+                final talepData = talep.data() as Map<String, dynamic>;
+                final aciliyet = talepData['aciliyetSeviyesi'] ?? 'Orta';
+                final Color aciliyetRenk = aciliyet == 'Kritik' ? AppColors.alertRed
+                    : aciliyet == 'Yüksek' ? AppColors.warningAmber
+                    : aciliyet == 'Orta' ? AppColors.steelAccent : AppColors.safeGreen;
+                final bozulabilir = talepData['bozulabilirGerekli'] as bool? ?? false;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.bgCard, borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Container(width: 4, color: aciliyetRenk),
+                        Expanded(child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Row(children: [
+                              Expanded(child: Text(talepData['ihtiyacTuru'] ?? 'Belirtilmemiş', style: AppText.cardTitle.copyWith(fontSize: 15))),
+                              AppBadge(label: aciliyet, color: aciliyetRenk),
+                            ]),
+                            const SizedBox(height: 8),
+                            Row(children: [
+                              const Icon(Icons.location_on_outlined, size: 13, color: AppColors.textMuted),
+                              const SizedBox(width: 4),
+                              Text("${talepData['il'] ?? ''} / ${talepData['ilce'] ?? ''} / ${talepData['mahalle'] ?? ''}", style: AppText.cardSubtitle),
+                            ]),
+                            const SizedBox(height: 4),
+                            Row(children: [
+                              const Icon(Icons.inventory_2_outlined, size: 13, color: AppColors.textMuted),
+                              const SizedBox(width: 4),
+                              Text("Miktar: ${talepData['miktar'] ?? '-'}", style: AppText.cardSubtitle),
+                            ]),
+                            if (bozulabilir) ...[
+                              const SizedBox(height: 6),
+                              Row(children: [
+                                const Icon(Icons.ac_unit_rounded, size: 13, color: AppColors.coldChain),
+                                const SizedBox(width: 4),
+                                const Text("Soğuk zincir gerektirir",
+                                    style: TextStyle(fontSize: 12, color: AppColors.coldChain, fontWeight: FontWeight.w600)),
+                              ]),
+                            ],
+                            if (talepData['atananDepoAd'] != null) ...[
+                              const SizedBox(height: 6),
+                              Row(children: [
+                                const Icon(Icons.warehouse_outlined, size: 13, color: AppColors.steelAccent),
+                                const SizedBox(width: 4),
+                                Expanded(child: Text("Atanan Depo: ${talepData['atananDepoAd']}",
+                                    style: const TextStyle(fontSize: 12, color: AppColors.steelAccent, fontWeight: FontWeight.w600),
+                                    overflow: TextOverflow.ellipsis)),
+                              ]),
+                            ],
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.navyMid, foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 11),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), elevation: 0,
+                                ),
+                                icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                                label: const Text("Stoktan Karşıla", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                onPressed: () => _stokKarsilamaAc(talep.id, talepData),
+                              ),
+                            ),
+                          ]),
+                        )),
+                      ]),
+                    ),
+                  ),
+                );
+              },
             );
           },
         );
       },
-    );
-  }
-}
-
-// ════════════════════════════════════════════════════════════════
-// DEPO SEÇİM SAYFASI - Akıllı öneri algoritması ile
-// ════════════════════════════════════════════════════════════════
-
-class DepoSecimSayfasi extends StatefulWidget {
-  final Map<String, dynamic> urun;
-  final String? gorevIl;
-  final Map<String, Map<String, double>> ilKoordinatlari;
-
-  const DepoSecimSayfasi({
-    super.key,
-    required this.urun,
-    this.gorevIl,
-    required this.ilKoordinatlari,
-  });
-
-  @override
-  State<DepoSecimSayfasi> createState() => _DepoSecimSayfasiState();
-}
-
-class _DepoSecimSayfasiState extends State<DepoSecimSayfasi> {
-  String? _secilenDepo;
-  List<Map<String, dynamic>> _siraliDepolar = [];
-  bool _yukleniyor = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _depolariSirala();
-  }
-
-  // ── MESAFE FORMÜLÜ ─────────────────────────────────
-  double _mesafeHesapla(double lat1, double lng1, double lat2, double lng2) {
-    final dLat2 = (lat2 - lat1).abs();
-    final dLng2 = (lng2 - lng1).abs();
-    return (dLat2 * 111) + (dLng2 * 111 * 0.7);
-  }
-
-  double _radyan(double derece) => derece * 3.14159 / 180;
-
-  // ── DEPO TİPİ UYUM SKORU ────────────────────────────────────
-  double _tipUyumSkoru(String kategori, bool bozulabilir, String depoTipi) {
-    // Bozulabilir ürün → Soğuk Hava Deposu zorunlu
-    if (bozulabilir && depoTipi != 'Soğuk Hava Deposu') return 0.0;
-    if (bozulabilir && depoTipi == 'Soğuk Hava Deposu') return 1.0;
-
-    // Kategori-depo tipi uyumu
-    switch (kategori) {
-      case 'İlaç':
-        return depoTipi == 'Tıbbi Malzeme Deposu' ? 1.0 : 0.6;
-      case 'Barınma':
-        return depoTipi == 'Çadır/Barınma Deposu' ? 1.0 : 0.6;
-      case 'Giysi':
-        return depoTipi == 'Giysi & Eşya' ? 1.0 : 0.6;
-      default:
-        return depoTipi == 'Genel/Kuru Gıda' ? 1.0 : 0.7;
-    }
-  }
-
-  // ── ANA SIRALAMA FONKSİYONU ──────────────────────────────────
-  Future<void> _depolariSirala() async {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('warehouses')
-        .get();
-
-    final urun = widget.urun;
-    final bozulabilir = urun['bozulabilir'] as bool? ?? false;
-    final kategori = urun['kategori'] as String? ?? 'Diğer';
-    final urunHacim = urun.containsKey('hacim')
-        ? (urun['hacim'] as num).toDouble()
-        : 0.0;
-
-    // Görev iline göre referans koordinat
-    double refLat = 38.9637;
-    double refLng = 35.2433;
-    if (widget.gorevIl != null && widget.ilKoordinatlari.containsKey(widget.gorevIl)) {
-      refLat = widget.ilKoordinatlari[widget.gorevIl]!['lat']!;
-      refLng = widget.ilKoordinatlari[widget.gorevIl]!['lng']!;
-    }
-
-    List<Map<String, dynamic>> depoListesi = [];
-
-    for (final doc in snapshot.docs) {
-      final data = doc.data();
-      final kapasite = (data['kapasite'] as num).toDouble();
-      final doluluk = data.containsKey('doluluk')
-          ? (data['doluluk'] as num).toDouble()
-          : 0.0;
-      final bosAlan = kapasite - doluluk;
-      final dolulukOrani = kapasite > 0 ? (doluluk / kapasite) : 0.0;
-      final depoTipi = data['depoTipi'] as String? ?? 'Genel/Kuru Gıda';
-      final tamAd = "${data['il']} - ${data['ilce']} / ${data['depoAdi']}";
-
-      // Bozulabilir ürün soğuk depo gerektiriyorsa diğerlerini tamamen eler
-      if (bozulabilir && depoTipi != 'Soğuk Hava Deposu') continue;
-
-      // Kategori bazlı kesin filtre
-      if (kategori == 'İlaç' || kategori == 'Tıbbi Malzeme') {
-        if (depoTipi != 'Tıbbi Malzeme Deposu') continue;
-      } else if (kategori == 'Barınma' || kategori == 'Çadır') {
-        if (depoTipi != 'Çadır/Barınma Deposu') continue;
-      } else if (kategori == 'Giysi') {
-        if (depoTipi != 'Giysi & Eşya') continue;
-      }
-
-      // Kapasite yeterliliği kontrolü
-      if (urunHacim > 0 && bosAlan < urunHacim) continue;
-
-      // Mesafe hesabı
-      double mesafe = 999.0;
-      if (data.containsKey('konum') && data['konum'] is GeoPoint) {
-        final GeoPoint konum = data['konum'];
-        mesafe = _mesafeHesapla(refLat, refLng, konum.latitude, konum.longitude);
-      }
-
-      // Skorlama (0-100)
-      final tipSkoru = _tipUyumSkoru(kategori, bozulabilir, depoTipi) * 40;
-      final kapasiteSkoru = (1.0 - dolulukOrani).clamp(0.0, 1.0) * 30;
-      final mesafeSkoru = (1.0 - (mesafe / 2000.0).clamp(0.0, 1.0)) * 30;
-      final toplamSkor = tipSkoru + kapasiteSkoru + mesafeSkoru;
-
-      depoListesi.add({
-        'id': doc.id,
-        'tamAd': tamAd,
-        'depoTipi': depoTipi,
-        'kapasite': kapasite,
-        'doluluk': doluluk,
-        'bosAlan': bosAlan,
-        'dolulukOrani': dolulukOrani,
-        'mesafe': mesafe,
-        'skor': toplamSkor,
-        'data': data,
-      });
-    }
-
-    // Skora göre sırala (yüksekten düşüğe)
-    depoListesi.sort((a, b) => (b['skor'] as double).compareTo(a['skor'] as double));
-
-    if (mounted) {
-      setState(() {
-        _siraliDepolar = depoListesi;
-        _yukleniyor = false;
-        if (depoListesi.isNotEmpty) {
-          _secilenDepo = depoListesi.first['tamAd'];
-        }
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final urun = widget.urun;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Hedef Depo Seçimi"),
-        backgroundColor: Colors.blue.shade800,
-        foregroundColor: Colors.white,
-      ),
-      body: Column(
-        children: [
-          // Ürün bilgi kartı
-          Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.blue.shade50,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.blue.shade200),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  urun['urunAdi'],
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 17,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  "${urun['miktar']} adet"
-                  "${urun.containsKey('ambalaj') ? ' · ${urun['ambalaj']}' : ''}"
-                  "${urun.containsKey('hacim') ? ' · ${(urun['hacim'] as num).toStringAsFixed(1)} birim' : ''}",
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.blue.shade700,
-                  ),
-                ),
-                if (urun['bozulabilir'] == true)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.cyan.shade100,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.ac_unit, size: 13, color: Colors.cyan.shade800),
-                          const SizedBox(width: 4),
-                          Text("Soğuk hava deposu gerektirir",
-                              style: TextStyle(fontSize: 11, color: Colors.cyan.shade800, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                Icon(Icons.auto_awesome, size: 16, color: Colors.purple.shade700),
-                const SizedBox(width: 6),
-                Text(
-                  "Akıllı Depo Önerileri",
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.purple.shade700),
-                ),
-                const SizedBox(width: 6),
-                Text("(uyum + kapasite + mesafeye göre)",
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Depo listesi
-          Expanded(
-            child: _yukleniyor
-                ? const Center(child: CircularProgressIndicator())
-                : _siraliDepolar.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.warehouse_outlined, size: 48, color: Colors.grey.shade300),
-                            const SizedBox(height: 8),
-                            Text(
-                              urun['bozulabilir'] == true
-                                  ? "Uygun soğuk hava deposu bulunamadı!"
-                                  : "Uygun depo bulunamadı!",
-                              style: TextStyle(color: Colors.grey.shade500),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        itemCount: _siraliDepolar.length,
-                        itemBuilder: (context, i) {
-                          final depo = _siraliDepolar[i];
-                          final isSelected = _secilenDepo == depo['tamAd'];
-                          final isOneri = i == 0;
-                          final bosAlan = depo['bosAlan'] as double;
-                          final kapasite = depo['kapasite'] as double;
-                          final dolulukOrani = depo['dolulukOrani'] as double;
-                          final mesafe = depo['mesafe'] as double;
-                          final skor = depo['skor'] as double;
-
-                          return GestureDetector(
-                            onTap: () => setState(() => _secilenDepo = depo['tamAd']),
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? Colors.blue.shade50
-                                    : isOneri
-                                        ? Colors.purple.shade50
-                                        : Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? Colors.blue.shade600
-                                      : isOneri
-                                          ? Colors.purple.shade300
-                                          : Colors.grey.shade300,
-                                  width: isSelected || isOneri ? 2 : 1,
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                                        color: isSelected ? Colors.blue : Colors.grey,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          depo['tamAd'],
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                                        ),
-                                      ),
-                                      if (isOneri)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: Colors.purple.shade700,
-                                            borderRadius: BorderRadius.circular(20),
-                                          ),
-                                          child: const Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(Icons.star, size: 11, color: Colors.white),
-                                              SizedBox(width: 3),
-                                              Text("ÖNERİLEN",
-                                                  style: TextStyle(
-                                                      fontSize: 10,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: Colors.white)),
-                                            ],
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    depo['depoTipi'],
-                                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Row(
-                                    children: [
-                                      Icon(Icons.inventory, size: 13, color: Colors.grey.shade500),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        "Boş: ${bosAlan.toStringAsFixed(0)} / ${kapasite.toStringAsFixed(0)} birim",
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: dolulukOrani < 0.85
-                                              ? Colors.green.shade700
-                                              : Colors.red.shade700,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Icon(Icons.location_on, size: 13, color: Colors.grey.shade500),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        "${mesafe.toStringAsFixed(0)} km",
-                                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(3),
-                                    child: LinearProgressIndicator(
-                                      value: dolulukOrani,
-                                      minHeight: 4,
-                                      backgroundColor: Colors.grey.shade200,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        dolulukOrani < 0.6
-                                            ? Colors.green
-                                            : dolulukOrani < 0.85
-                                                ? Colors.orange
-                                                : Colors.red,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: Text(
-                                      "Uygunluk skoru: ${skor.toStringAsFixed(0)}/100",
-                                      style: TextStyle(
-                                          fontSize: 10,
-                                          color: Colors.grey.shade500,
-                                          fontStyle: FontStyle.italic),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-          ),
-
-          // Alt aksiyon barı
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, -2))
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text("İptal"),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _secilenDepo == null ? Colors.grey : Colors.blue.shade700,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    icon: const Icon(Icons.check_circle),
-                    label: const Text("Depoya Aktar", style: TextStyle(fontWeight: FontWeight.bold)),
-                    onPressed: _secilenDepo == null ? null : () => Navigator.pop(context, _secilenDepo),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

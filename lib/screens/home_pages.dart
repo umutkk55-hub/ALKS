@@ -6,7 +6,7 @@ import 'yonetici_screen.dart';
 import 'saha_sorumlusu_screen.dart';
 
 
-// Ortak bir AppBar ve Çıkış Yap butonu içeren temel yapı
+
 class BaseHomePage extends StatelessWidget {
   final String title;
   final Widget body;
@@ -23,7 +23,7 @@ class BaseHomePage extends StatelessWidget {
             icon: const Icon(Icons.logout),
             onPressed: () async {
               await FirebaseAuth.instance.signOut();
-              // Çıkış yapınca otomatik olarak auth_screen'e dönecek (main.dart sayesinde)
+              // Çıkış yapınca otomatik olarak auth_screen'e dönecek
             },
           )
         ],
@@ -33,38 +33,36 @@ class BaseHomePage extends StatelessWidget {
   }
 }
 
-// 1. Yönetici Ekranı
 class YoneticiHome extends StatelessWidget {
   const YoneticiHome({super.key});
   @override
   Widget build(BuildContext context) {
-    return const YoneticiScreen(); // Artık gerçek panelimiz açılacak
+    return const YoneticiScreen();
   }
 }
 
-// 2. Depo Sorumlusu Ekranı
+
 class DepoSorumlusuHome extends StatelessWidget {
   const DepoSorumlusuHome({super.key});
   @override
   Widget build(BuildContext context) {
-    return const DepoSorumlusuScreen(); // Gerçek depo ekranına bağlıyoruz
+    return const DepoSorumlusuScreen(); 
   }
 }
 
-// 3. Saha Sorumlusu Ekranı
 class SahaSorumlusuHome extends StatelessWidget {
   const SahaSorumlusuHome({super.key});
   @override
   Widget build(BuildContext context) {
-    return const SahaSorumlusuScreen(); // bunu değiştir
+    return const SahaSorumlusuScreen(); 
   }
 }
 
-// 4. Yardım Kuruluşu Ekranı
+
 class YardimKurulusuHome extends StatelessWidget {
   const YardimKurulusuHome({super.key});
   @override
   Widget build(BuildContext context) {
-    return const ReliefAgencyScreen(); // Artık o boş yazı yerine gerçek ekranımız açılacak
+    return const ReliefAgencyScreen(); 
   }
 }
